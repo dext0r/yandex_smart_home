@@ -18,7 +18,6 @@ from homeassistant.components.water_heater import WaterHeaterEntityFeature
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     ATTR_ENTITY_ID,
-    ATTR_MODEL,
     ATTR_SUPPORTED_FEATURES,
     ATTR_TEMPERATURE,
     SERVICE_MEDIA_NEXT_TRACK,
@@ -507,7 +506,7 @@ async def test_capability_range_humidity_fan(hass: HomeAssistant, entry_data: Mo
     state = State("fan.test", STATE_OFF)
     assert_no_capabilities(hass, entry_data, state, CapabilityType.RANGE, RangeCapabilityInstance.HUMIDITY)
 
-    state = State("fan.test", STATE_OFF, {ATTR_TARGET_HUMIDITY: 50, ATTR_MODEL: "zhimi.test.a"})
+    state = State("fan.test", STATE_OFF, {ATTR_TARGET_HUMIDITY: 50, "model": "zhimi.test.a"})
     cap = cast(
         RangeCapability,
         get_exact_one_capability(hass, entry_data, state, CapabilityType.RANGE, RangeCapabilityInstance.HUMIDITY),
