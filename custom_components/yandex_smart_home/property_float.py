@@ -89,6 +89,7 @@ class FloatProperty(Property, Protocol):
 
     type: PropertyType = PropertyType.FLOAT
     instance: FloatPropertyInstance
+    _deadband: float | None = None
 
     @property
     @abstractmethod
@@ -137,6 +138,11 @@ class FloatProperty(Property, Protocol):
 
         return round(float_value, 2)
 
+    @property
+    def deadband(self) -> float | None:
+        """Return the minimal value change to report, or None to report all changes."""
+        return self._deadband
+
     def check_value_change(self, other: Self | None) -> bool:
         """Test if the property value differs from other property."""
         if other is None:
@@ -145,8 +151,12 @@ class FloatProperty(Property, Protocol):
         value, other_value = self.get_value(), other.get_value()
         if value is None:
             return False
+        if other_value is None:
+            return True
+        if self.deadband is not None and abs(value - other_value) < self.deadband:
+            return False
 
-        return bool(other_value is None or value != other_value)
+        return value != other_value
 
     @property
     def unit_of_measurement(self) -> str | None:
@@ -174,6 +184,7 @@ class TemperatureProperty(FloatProperty, ABC):
     """Base class for temperature properties."""
 
     instance = FloatPropertyInstance.TEMPERATURE
+    _deadband: float = 0.1
 
     @property
     def parameters(self) -> TemperatureFloatPropertyParameters:
@@ -201,6 +212,7 @@ class HumidityProperty(FloatProperty, ABC):
     """Base class for humidity properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.HUMIDITY
+    _deadband: float = 0.5
 
     @property
     def parameters(self) -> HumidityFloatPropertyParameters:
@@ -212,6 +224,19 @@ class PressureProperty(FloatProperty, ABC):
     """Base class for pressure properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.PRESSURE
+
+    @property
+    def deadband(self) -> float:
+        """Return the minimal value change to report in the property unit."""
+        match self.unit_of_measurement:
+            case UnitOfPressure.PA:
+                return 50
+            case UnitOfPressure.ATM:
+                return 0.0005
+            case UnitOfPressure.BAR:
+                return 0.00005
+            case _:
+                return 0.5
 
     @property
     def parameters(self) -> PressureFloatPropertyParameters:
@@ -239,6 +264,7 @@ class IlluminationProperty(FloatProperty, ABC):
     """Base class for illumination properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.ILLUMINATION
+    _deadband: float = 1.0
 
     @property
     def parameters(self) -> IlluminationFloatPropertyParameters:
@@ -250,6 +276,7 @@ class FoodLevelPercentageProperty(FloatProperty, Protocol):
     """Base class for food level (%) properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.FOOD_LEVEL
+    _deadband: float = 0.5
 
     @property
     def parameters(self) -> FoodLevelFloatPropertyParameters:
@@ -261,6 +288,7 @@ class WaterLevelPercentageProperty(FloatProperty, Protocol):
     """Base class for water level (%) properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.WATER_LEVEL
+    _deadband: float = 0.5
 
     @property
     def parameters(self) -> WaterLevelFloatPropertyParameters:
@@ -272,6 +300,7 @@ class CO2LevelProperty(FloatProperty, Protocol):
     """Base class for CO2 level properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.CO2_LEVEL
+    _deadband: float = 1.0
 
     @property
     def parameters(self) -> CO2LevelFloatPropertyParameters:
@@ -283,6 +312,7 @@ class MeterProperty(FloatProperty, Protocol):
     """Base class for meter properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.METER
+    _deadband: float = 0.01
 
     @property
     def parameters(self) -> MeterFloatPropertyParameters:
@@ -294,6 +324,7 @@ class ElectricityMeterProperty(FloatProperty, Protocol):
     """Base class for electricity meter properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.ELECTRICITY_METER
+    _deadband: float = 0.01
 
     @property
     def parameters(self) -> ElectricityMeterFloatPropertyParameters:
@@ -315,6 +346,7 @@ class GasMeterProperty(FloatProperty, Protocol):
     """Base class for gas meter properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.GAS_METER
+    _deadband: float = 0.01
 
     @property
     def parameters(self) -> GasMeterFloatPropertyParameters:
@@ -336,6 +368,7 @@ class HeatMeterProperty(FloatProperty, Protocol):
     """Base class for heat meter properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.HEAT_METER
+    _deadband: float = 0.01
 
     @property
     def parameters(self) -> HeatMeterFloatPropertyParameters:
@@ -347,6 +380,7 @@ class WaterMeterProperty(FloatProperty, Protocol):
     """Base class for water meter properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.WATER_METER
+    _deadband: float = 0.01
 
     @property
     def parameters(self) -> WaterMeterFloatPropertyParameters:
@@ -368,6 +402,7 @@ class PM1DensityProperty(FloatProperty, Protocol):
     """Base class for PM1 density properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.PM1_DENSITY
+    _deadband: float = 0.1
 
     @property
     def parameters(self) -> PM1DensityFloatPropertyParameters:
@@ -379,6 +414,7 @@ class PM25DensityProperty(FloatProperty, Protocol):
     """Base class for PM2.5 density properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.PM2_5_DENSITY
+    _deadband: float = 0.1
 
     @property
     def parameters(self) -> PM25DensityFloatPropertyParameters:
@@ -390,6 +426,7 @@ class PM10DensityProperty(FloatProperty, Protocol):
     """Base class for PM10 density properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.PM10_DENSITY
+    _deadband: float = 0.1
 
     @property
     def parameters(self) -> PM10DensityFloatPropertyParameters:
@@ -401,6 +438,7 @@ class TVOCConcentrationProperty(FloatProperty, Protocol):
     """Base class for TVOC concentration properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.TVOC
+    _deadband: float = 0.1
 
     @property
     def parameters(self) -> TVOCFloatPropertyParameters:
@@ -422,6 +460,7 @@ class VoltageProperty(FloatProperty, Protocol):
     """Base class for voltage properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.VOLTAGE
+    _deadband: float = 0.01
 
     @property
     def parameters(self) -> VoltageFloatPropertyParameters:
@@ -443,6 +482,7 @@ class ElectricCurrentProperty(FloatProperty, Protocol):
     """Base class for electric current properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.AMPERAGE
+    _deadband: float = 0.01
 
     @property
     def parameters(self) -> AmperageFloatPropertyParameters:
@@ -464,6 +504,7 @@ class ElectricPowerProperty(FloatProperty, Protocol):
     """Base class for electric power properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.POWER
+    _deadband: float = 0.1
 
     @property
     def parameters(self) -> PowerFloatPropertyParameters:
@@ -485,6 +526,7 @@ class BatteryLevelPercentageProperty(FloatProperty, Protocol):
     """Base class for battery level (%) properties."""
 
     instance: FloatPropertyInstance = FloatPropertyInstance.BATTERY_LEVEL
+    _deadband: float = 0.5
 
     @property
     def parameters(self) -> BatteryLevelFloatPropertyParameters:
