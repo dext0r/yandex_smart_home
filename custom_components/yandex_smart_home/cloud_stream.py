@@ -37,7 +37,9 @@ from .const import CLOUD_STREAM_BASE_URL
 _LOGGER = logging.getLogger(__name__)
 
 RECONNECTION_DELAY = 2
-WAIT_FOR_CONNECTION_TIMEOUT = 10
+# Yandex Smart Home expects the get_stream action to be answered within 4 seconds,
+# so leave some headroom for the request round-trip through the cloud.
+WAIT_FOR_CONNECTION_TIMEOUT = 3
 
 
 class Request(BaseModel):
@@ -82,8 +84,10 @@ class CloudStreamManager:
         self._session = session
         self._connected = asyncio.Event()
         self._ws: ClientWebSocketResponse | None = None
+        self._connect_task: asyncio.Task[None] | None = None
         self._unsub_connect: CALLBACK_TYPE | None = None
         self._unsub_keepalive: CALLBACK_TYPE | None = None
+        self._unsub_reconnect: CALLBACK_TYPE | None = None
 
     @property
     def stream_url(self) -> str | None:
@@ -95,14 +99,41 @@ class CloudStreamManager:
 
     async def async_start(self) -> None:
         """Start connection."""
-        if self._ws or not self._stream.access_token:
+        token = self._stream.access_token
+        if not token:
             return None
 
-        self._running_stream_id = self._stream.access_token
-        self._hass.loop.create_task(self._async_connect())
+        if self._ws and not self._ws.closed and token == self._running_stream_id:
+            return None
 
-        await asyncio.wait_for(self._connected.wait(), timeout=WAIT_FOR_CONNECTION_TIMEOUT)
+        if token != self._running_stream_id:
+            await self._async_disconnect()
+
+        self._ensure_connection(token)
+
+        try:
+            await asyncio.wait_for(self._connected.wait(), timeout=WAIT_FOR_CONNECTION_TIMEOUT)
+        except TimeoutError:
+            # Answer get_stream within the Yandex 4 second budget: the stream URL is valid as soon as
+            # the background connection is established, and the player retries the playlist meanwhile.
+            _LOGGER.warning(
+                f"Failed to connect to Yandex Smart Home cloud within {WAIT_FOR_CONNECTION_TIMEOUT} seconds, "
+                "returning the stream URL before the connection is established"
+            )
+
         return await self._async_keepalive()
+
+    def _ensure_connection(self, token: str) -> None:
+        """Ensure a connection task for the stream token is in flight."""
+        if token == self._running_stream_id and self._connect_task and not self._connect_task.done():
+            return
+
+        if self._connect_task and not self._connect_task.done():
+            self._connect_task.cancel()
+
+        self._running_stream_id = token
+        self._connected.clear()
+        self._connect_task = self._hass.loop.create_task(self._async_connect())
 
     async def _async_keepalive(self, *_: Any) -> None:
         """Disconnect if stream is not active anymore."""
@@ -114,24 +145,31 @@ class CloudStreamManager:
 
     async def _async_connect(self, *_: Any) -> None:
         """Connect to the cloud."""
-        if not self._running_stream_id:
+        token = self._running_stream_id
+        if not token:
             return
 
-        ws_url = f"{CLOUD_STREAM_BASE_URL}/{self._running_stream_id}/connect"
+        ws_url = f"{CLOUD_STREAM_BASE_URL}/{token}/connect"
 
         try:
             _LOGGER.debug(f"Connecting to {ws_url}")
-            self._ws = await self._session.ws_connect(ws_url, heartbeat=30)
+            ws = await self._session.ws_connect(ws_url, heartbeat=30)
+
+            if token != self._running_stream_id:
+                _LOGGER.debug("Stream token changed, discarding the stale connection")
+                await ws.close()
+                return
 
             _LOGGER.debug("Connection to Yandex Smart Home cloud established")
+            self._ws = ws
             self._connected.set()
 
-            async for msg in cast(AsyncIterable[WSMessage], self._ws):
+            async for msg in cast(AsyncIterable[WSMessage], ws):
                 if msg.type == WSMsgType.TEXT:
                     await self._on_message(msg)
 
-            _LOGGER.debug(f"Disconnected: {self._ws.close_code}")
-            if self._ws.close_code is not None:
+            _LOGGER.debug(f"Disconnected: {ws.close_code}")
+            if ws.close_code is not None and token == self._running_stream_id:
                 self._try_reconnect()
         except (TimeoutError, ClientConnectionError, ClientResponseError):
             _LOGGER.exception("Failed to connect to Yandex Smart Home cloud")
@@ -142,6 +180,10 @@ class CloudStreamManager:
 
     async def _async_disconnect(self, *_: Any) -> None:
         """Disconnect from the cloud."""
+        if self._connect_task and not self._connect_task.done():
+            self._connect_task.cancel()
+        self._connect_task = None
+
         self._running_stream_id = None
         self._connected.clear()
 
@@ -149,12 +191,13 @@ class CloudStreamManager:
             await self._ws.close()
             self._ws = None
 
-        for unsub in [self._unsub_connect, self._unsub_keepalive]:
+        for unsub in [self._unsub_connect, self._unsub_keepalive, self._unsub_reconnect]:
             if unsub:
                 unsub()
 
         self._unsub_connect = None
         self._unsub_keepalive = None
+        self._unsub_reconnect = None
 
     async def _on_message(self, message: WSMessage) -> None:
         """Handle incoming request from the cloud."""
@@ -189,4 +232,9 @@ class CloudStreamManager:
         """Schedule reconnection to the cloud."""
 
         _LOGGER.debug(f"Trying to reconnect in {RECONNECTION_DELAY} seconds")
-        self._unsub_reconnect = async_call_later(self._hass, RECONNECTION_DELAY, HassJob(self._async_connect))
+        self._unsub_reconnect = async_call_later(self._hass, RECONNECTION_DELAY, HassJob(self._async_reconnect))
+
+    async def _async_reconnect(self, *_: Any) -> None:
+        """Reconnect to the cloud."""
+        if self._running_stream_id:
+            self._ensure_connection(self._running_stream_id)

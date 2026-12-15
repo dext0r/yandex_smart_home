@@ -1,4 +1,5 @@
-from collections.abc import Generator
+import asyncio
+from collections.abc import Coroutine, Generator
 import json
 from typing import Any, Self, cast, override
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -110,13 +111,56 @@ async def test_cloud_stream_connect(hass: HomeAssistant, aioclient_mock: Aiohttp
     with (
         patch.object(cloud_stream, "_async_connect"),
         patch("custom_components.yandex_smart_home.cloud_stream.WAIT_FOR_CONNECTION_TIMEOUT", 0.1),
-        pytest.raises(TimeoutError),
     ):
         await cloud_stream.async_start()
+        assert not cloud_stream._connected.is_set()
+        assert cloud_stream.stream_url == "https://stream.yaha-cloud.ru/foo/master_playlist.m3u8"
 
     with patch("custom_components.yandex_smart_home.cloud_stream.WAIT_FOR_CONNECTION_TIMEOUT", 1):
         await cloud_stream.async_start()
         assert cloud_stream._connected.is_set()
+
+
+async def test_cloud_stream_connect_task_reuse(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    session = MockSession(aioclient_mock)
+    stream = MockStream(hass)
+    stream.access_token = "foo"
+    cloud_stream = CloudStreamManager(hass, stream, cast(ClientSession, session))
+
+    created: list[asyncio.Task[None]] = []
+    original_create_task = hass.loop.create_task
+
+    def counting_create_task(coro: Coroutine[Any, Any, None], **kwargs: Any) -> asyncio.Task[None]:
+        task = original_create_task(coro, **kwargs)
+        created.append(task)
+        return task
+
+    async def slow_connect(*_args: Any) -> None:
+        await asyncio.sleep(10)
+        cloud_stream._connected.set()
+
+    with (
+        patch.object(cloud_stream, "_async_connect", slow_connect),
+        patch.object(hass.loop, "create_task", side_effect=counting_create_task),
+        patch("custom_components.yandex_smart_home.cloud_stream.WAIT_FOR_CONNECTION_TIMEOUT", 0.1),
+    ):
+        await cloud_stream.async_start()
+        assert len(created) == 1
+
+        # A second start while the connection is in flight must not spawn another connection task.
+        await cloud_stream.async_start()
+        assert len(created) == 1
+        assert cloud_stream._connect_task is created[0]
+
+        # A changed stream token must cancel the in-flight connection task.
+        stream.access_token = "bar"
+        await cloud_stream.async_start()
+        assert len(created) == 2
+        assert created[0].cancelled()
+
+        for task in created:
+            task.cancel()
+        await asyncio.gather(*created, return_exceptions=True)
 
 
 async def test_cloud_stream_try_reconnect(

@@ -194,7 +194,9 @@ class Device:
             if _capability.supported and _capability not in capabilities and _capability not in disabled_capabilities:
                 capabilities.append(_capability)
 
-        if (state_template := self._config.get(CONF_STATE_TEMPLATE)) is not None:
+        if (
+            state_template := self._config.get(CONF_STATE_TEMPLATE)
+        ) is not None and self._state.domain != camera.DOMAIN:
             capabilities.append(
                 get_custom_capability(
                     self._hass,

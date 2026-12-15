@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 from typing import TYPE_CHECKING, Any, cast
@@ -54,6 +55,7 @@ class YandexSmartHome:
     def __init__(self, hass: HomeAssistant, yaml_config: ConfigType):
         """Initialize the Yandex Smart Home from yaml configuration."""
         self.cloud_streams: dict[str, CloudStreamManager] = {}
+        self.stream_keep_warm_tasks: dict[str, asyncio.Task[None]] = {}
 
         self._hass = hass
         self._yaml_config = yaml_config

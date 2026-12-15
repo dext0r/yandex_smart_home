@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar, cast
 from urllib.parse import urlparse
 
+from homeassistant.components.camera import StreamType
+from homeassistant.components.stream import Stream
+from homeassistant.components.stream.hls import HlsStreamOutput
 from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -166,9 +171,56 @@ class DictRegistry(dict[str, _HasInstanceT]):
 
 
 class ListRegistry[T](list[T]):
-    """List Registry of items."""
+    """Registry for objects with ``instance`` attribute."""
 
     def register(self, obj: T) -> T:
-        """Register decorated type."""
+        """Register object."""
         self.append(obj)
         return obj
+
+
+def _has_playable_hls(track: HlsStreamOutput) -> bool:
+    """Return True when the HLS track contains data that can be rendered as a playlist."""
+    segments = track.get_segments()
+    if not segments:
+        return False
+    if track.stream_settings.ll_hls:
+        return bool(segments[-1].parts)
+    return any(segment.complete for segment in segments)
+
+
+def hls_track_summary(track: HlsStreamOutput) -> str:
+    """Return a compact summary of the current HLS track state for diagnostics."""
+    segments = track.get_segments()
+    if not segments:
+        return (
+            f"ll_hls={track.stream_settings.ll_hls}, segments=0, complete_segments=0, last_parts=0, last_part_bytes=0"
+        )
+
+    complete_segments = sum(segment.complete for segment in segments)
+    last_segment = segments[-1]
+    return (
+        f"ll_hls={track.stream_settings.ll_hls}, "
+        f"segments={len(segments)}, "
+        f"complete_segments={complete_segments}, "
+        f"last_parts={len(last_segment.parts)}, "
+        f"last_part_bytes={last_segment.data_size}"
+    )
+
+
+async def async_wait_for_playable_hls(stream: Stream, max_wait: float) -> bool:
+    """Wait until the HLS output contains a playlist that can be served to a player."""
+    provider = stream.outputs().get(StreamType.HLS)
+    if provider is None:
+        return False
+    track = cast(HlsStreamOutput, provider)
+    if _has_playable_hls(track):
+        return True
+    loop = asyncio.get_running_loop()
+    end = loop.time() + max_wait
+    while (remaining := end - loop.time()) > 0:
+        with contextlib.suppress(TimeoutError):
+            await track.part_recv(timeout=min(0.1, remaining))
+        if _has_playable_hls(track):
+            return True
+    return _has_playable_hls(track)

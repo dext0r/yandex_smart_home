@@ -3,6 +3,7 @@ from unittest.mock import PropertyMock, patch
 
 from homeassistant.components import light, media_player
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
+from homeassistant.components.camera import CameraEntityFeature
 from homeassistant.components.cover import CoverDeviceClass
 from homeassistant.components.demo.light import DemoLight
 from homeassistant.components.light import ColorMode, LightEntityFeature
@@ -179,6 +180,21 @@ async def test_device_capabilities(hass: HomeAssistant) -> None:
 
     device_switch = Device(hass, entry_data, state_switch.entity_id, state_switch)
     assert [type(c) for c in device_switch.get_capabilities()] == [CustomOnOffCapability]
+
+
+async def test_device_camera_state_template_does_not_add_onoff(hass: HomeAssistant) -> None:
+    state_camera = State("camera.test", "streaming", {ATTR_SUPPORTED_FEATURES: CameraEntityFeature.STREAM})
+    hass.states.async_set(state_camera.entity_id, state_camera.state, state_camera.attributes)
+
+    entry_data = MockConfigEntryData(
+        hass,
+        entity_config={
+            state_camera.entity_id: {CONF_STATE_TEMPLATE: Template("off", hass)},
+        },
+    )
+
+    device = Device(hass, entry_data, state_camera.entity_id, state_camera)
+    assert all(not isinstance(c, CustomOnOffCapability) for c in device.get_capabilities())
 
 
 async def test_device_capabilities_with_backlight_entity(hass: HomeAssistant) -> None:
