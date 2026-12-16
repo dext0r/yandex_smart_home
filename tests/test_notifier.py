@@ -240,7 +240,6 @@ async def test_notifier_lifecycle_link_platform_cloud(
     for notifier in component.get_entry_data(config_entry)._notifiers:
         assert notifier._unsub_state_changed is not None
         assert notifier._unsub_initial_report is not None
-        assert notifier._unsub_heartbeat_report is not None
         assert notifier._unsub_report_states is None
         assert notifier._unsub_discovery is not None
         assert notifier._config.platform is not None
@@ -250,7 +249,6 @@ async def test_notifier_lifecycle_link_platform_cloud(
     for notifier in component.get_entry_data(config_entry)._notifiers:
         assert notifier._unsub_state_changed is None
         assert notifier._unsub_initial_report is None
-        assert notifier._unsub_heartbeat_report is None
         assert notifier._unsub_report_states is None
         assert notifier._unsub_discovery is None
 
@@ -903,65 +901,6 @@ async def test_notifier_initial_report(
     assert caplog.messages[-1:] == ["Unsupported entity binary_sensor.foo for temperature property of light.kitchen"]
 
 
-async def test_notifier_heartbeat_report(hass_platform: HomeAssistant, mock_call_later: AsyncMock) -> None:
-    entry_data = MockConfigEntryData(
-        hass=hass_platform,
-        entity_config={
-            "light.kitchen": {
-                CONF_ENTITY_PROPERTIES: [
-                    {
-                        CONF_ENTITY_PROPERTY_TYPE: "temperature",
-                    }
-                ]
-            }
-        },
-        entity_filter=generate_entity_filter(exclude_entities=["switch.test"]),
-    )
-    notifier = YandexDirectNotifier(
-        hass_platform,
-        entry_data,
-        BASIC_CONFIG,
-        entry_data._get_trackable_templates(),
-        entry_data._get_trackable_entity_states(),
-    )
-
-    hass_platform.states.async_set("switch.test", "on")
-    hass_platform.states.async_set(
-        "sensor.button", "on", {ATTR_DEVICE_CLASS: EventDeviceClass.BUTTON, "last_action": "click"}
-    )
-
-    await notifier.async_setup()
-
-    call_args = mock_call_later.mock_calls[1].kwargs
-    assert isinstance(call_args["delay"], timedelta)
-    assert 3660 <= call_args["delay"].seconds <= 3600 + 15 * 60
-
-    mock_call_later.reset_mock()
-    await notifier._async_hearbeat_report()
-
-    devices = await notifier._pending.async_get_all()
-    assert list(devices.keys()) == ["sensor.outside_temp", "light.kitchen"]
-
-    def _get_states(entity_id: str) -> list[dict[str, Any]]:
-        states: list[dict[str, Any]] = []
-        for s in devices[entity_id]:
-            instance_state = s.get_instance_state()
-            if instance_state:
-                states.append(instance_state.as_dict())
-
-        return states
-
-    assert _get_states("sensor.outside_temp") == [
-        {"state": {"instance": "temperature", "value": 15.6}, "type": "devices.properties.float"},
-    ]
-
-    assert notifier._pending.empty is True
-
-    call_args = mock_call_later.mock_calls[0].kwargs
-    assert isinstance(call_args["delay"], timedelta)
-    assert call_args["delay"].seconds == 3600
-
-
 async def test_notifier_send_callback_exception(
     hass: HomeAssistant, entry_data: MockConfigEntryData, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -1286,6 +1225,44 @@ async def test_notifier_report_states(
     await notifier.async_unload()  # type: ignore[unreachable]
 
 
+async def test_notifier_report_states_chunked(
+    hass: HomeAssistant,
+    entry_data: MockConfigEntryData,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    notifier = YandexDirectNotifier(hass, entry_data, BASIC_CONFIG, {}, {})
+    skill_id = BASIC_CONFIG.skill_id
+    user_id = BASIC_CONFIG.user_id
+    now = time.time()
+
+    aioclient_mock.post(
+        f"https://dialogs.yandex.net/api/v1/skills/{skill_id}/callback/state",
+        status=202,
+        json={"request_id": REQ_ID, "status": "ok"},
+    )
+
+    for i in range(7):
+        entity_id = f"switch.device{i}"
+        await notifier._pending.async_add(
+            [OnOffCapabilityBasic(hass, entry_data, entity_id, State(entity_id, "on"))], []
+        )
+
+    with patch("time.time", return_value=now):
+        await notifier._async_report_states()
+    await hass.async_block_till_done()
+
+    assert aioclient_mock.call_count == 2
+
+    first_payload = json.loads(aioclient_mock.mock_calls[0][2]._value)["payload"]
+    assert first_payload["user_id"] == user_id
+    assert [d["id"] for d in first_payload["devices"]] == [f"switch.device{i}" for i in range(5)]
+
+    second_payload = json.loads(aioclient_mock.mock_calls[1][2]._value)["payload"]
+    assert [d["id"] for d in second_payload["devices"]] == ["switch.device5", "switch.device6"]
+
+    await notifier.async_unload()
+
+
 async def test_notifier_pending_states(hass: HomeAssistant, entry_data: MockConfigEntryData) -> None:
     ps = PendingStates()
     await ps.async_add([OnOffCapabilityBasic(hass, entry_data, "switch.test", State("switch.test", "on"))], [])
@@ -1325,6 +1302,16 @@ async def test_notifier_float_property_check_value_change(
     await _assert_not_empty_list(ps.async_add([prop.new_with_value("5")], [prop.new_with_value("6")]))
     await _assert_not_empty_list(ps.async_add([prop.new_with_value("5")], [prop.new_with_value(STATE_UNAVAILABLE)]))
     await _assert_empty_list(ps.async_add([prop.new_with_value(STATE_UNAVAILABLE)], [prop.new_with_value("5")]))
+
+
+async def test_notifier_float_property_deadband(hass: HomeAssistant, entry_data: MockConfigEntryData) -> None:
+    ps = PendingStates()
+    prop = get_custom_property(
+        hass, entry_data, {CONF_ENTITY_PROPERTY_TYPE: FloatPropertyInstance.TEMPERATURE}, "sensor.foo"
+    )
+    assert prop
+    await _assert_empty_list(ps.async_add([prop.new_with_value("22.51")], [prop.new_with_value("22.50")]))
+    await _assert_not_empty_list(ps.async_add([prop.new_with_value("22.51")], [prop.new_with_value("22.65")]))
 
 
 @pytest.mark.parametrize("instance", EventPropertyInstance.__members__.values())
