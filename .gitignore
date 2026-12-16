@@ -5,3 +5,10 @@ site
 .vscode/*
 !.vscode/launch.json
 !.vscode/tasks.json
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+
+# test environment (venv)
+tests/env/
