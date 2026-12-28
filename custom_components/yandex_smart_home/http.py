@@ -14,6 +14,7 @@ from homeassistant.helpers import issue_registry as ir
 from . import DOMAIN, handlers
 from .const import ISSUE_ID_MISSING_INTEGRATION
 from .helpers import RequestData, SmartHomePlatform
+from .hls import async_register_hls_views
 
 if TYPE_CHECKING:
     from . import YandexSmartHome
@@ -33,6 +34,7 @@ async def _log_request(request: Request) -> None:
 @callback
 def async_register_http(hass: HomeAssistant, component: YandexSmartHome) -> None:
     """Register HTTP views for Yandex Smart Home."""
+    async_register_hls_views(hass)
     hass.http.register_view(YandexSmartHomeUnauthorizedView(component))
     return hass.http.register_view(YandexSmartHomeAPIView(component))
 

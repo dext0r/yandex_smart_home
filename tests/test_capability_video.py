@@ -158,11 +158,12 @@ async def test_capability_video_stream_direct(
         )
 
     await async_process_ha_core_config(hass, {"external_url": "https://example.com"})
+    stream.access_token = "foo"
 
     with patch.object(cap, "_async_request_stream", return_value=stream):
         assert (await cap.set_instance_state(Context(), ACTION_STATE)).model_dump() == {
             "protocol": "hls",
-            "stream_url": "https://example.com/foo",
+            "stream_url": "https://example.com/api/yandex_smart_home/hls/foo/master_playlist.m3u8",
         }
 
 

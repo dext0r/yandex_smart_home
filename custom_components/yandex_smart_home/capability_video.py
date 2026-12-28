@@ -15,6 +15,7 @@ from . import DOMAIN
 from .capability import STATE_CAPABILITIES_REGISTRY, ActionOnlyCapabilityMixin, StateCapability
 from .cloud_stream import CloudStreamManager
 from .helpers import APIError
+from .hls import HLS_URL_PREFIX
 from .schema import (
     CapabilityType,
     GetStreamInstanceActionResultValue,
@@ -72,8 +73,7 @@ class VideoStreamCapability(ActionOnlyCapabilityMixin, StateCapability[GetStream
                     "Missing Home Assistant external URL. Have you set external URLs in Configuration -> General?",
                 )
 
-            endpoint_url = stream.endpoint_url(StreamType.HLS)
-            stream_url = f"{external_url}{endpoint_url}"
+            stream_url = f"{external_url}{HLS_URL_PREFIX.format(token=stream.access_token)}/master_playlist.m3u8"
 
         return GetStreamInstanceActionResultValue(stream_url=stream_url, protocol="hls")
 

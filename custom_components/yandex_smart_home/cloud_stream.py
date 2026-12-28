@@ -18,13 +18,7 @@ from aiohttp import (
 from aiohttp.web_request import Request as AIOWebRequest
 from homeassistant.components.stream import Stream
 from homeassistant.components.stream.core import StreamView
-from homeassistant.components.stream.hls import (
-    HlsInitView,
-    HlsMasterPlaylistView,
-    HlsPartView,
-    HlsPlaylistView,
-    HlsSegmentView,
-)
+from homeassistant.components.stream.hls import HlsInitView, HlsMasterPlaylistView, HlsPlaylistView
 from homeassistant.core import CALLBACK_TYPE, HassJob, HomeAssistant
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.http import KEY_HASS
@@ -33,6 +27,7 @@ from pydantic import BaseModel
 import yarl
 
 from .const import CLOUD_STREAM_BASE_URL
+from .hls import YandexHlsPartView, YandexHlsSegmentView
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -168,8 +163,8 @@ class CloudStreamManager:
             "master_playlist": HlsMasterPlaylistView,
             "playlist": HlsPlaylistView,
             "init": HlsInitView,
-            "part": HlsPartView,
-            "segment": HlsSegmentView,
+            "part": YandexHlsPartView,
+            "segment": YandexHlsSegmentView,
         }
 
         view = views[request.view]()
