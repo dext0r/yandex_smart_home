@@ -28,9 +28,10 @@ if TYPE_CHECKING:
 HLS_URL_PREFIX: Final = "/api/yandex_smart_home/hls/{token}"
 _ROUTE_PREFIX: Final = HLS_URL_PREFIX.replace("{token}", "{token:[a-f0-9]+}")
 
-# Difference in seconds between the wall clock and media timestamps, by stream_id.
+# Difference in seconds between the wall clock and media timestamps, by access token and stream_id.
 # It must be the same for all segments, otherwise there will be gaps between them.
-_time_offsets: WeakKeyDictionary[Stream, dict[int, float]] = WeakKeyDictionary()
+# Home Assistant issues a new access token each time the stream is started or resumed after being idle.
+_time_offsets: WeakKeyDictionary[Stream, dict[tuple[str | None, int], float]] = WeakKeyDictionary()
 
 
 def _find_boxes(
@@ -67,22 +68,36 @@ def _get_timescales(init: bytes) -> dict[int, int]:
     return timescales
 
 
-def shift_timestamps(stream: Stream, segment: Segment, data: bytes) -> bytes:
-    """Shift media timestamps of the segment (or its part) to the wall clock."""
-    timescales = _get_timescales(segment.init)
-    time_offsets = _time_offsets.setdefault(stream, {})
-    result = bytearray(data)
-
+def _get_timestamps(data: bytes, init: bytes) -> Iterator[tuple[int, int, int, int]]:
+    """Return position of media timestamps, their values and timescales."""
+    timescales = _get_timescales(init)
     for traf in _find_boxes(data, "moof/traf"):
         tfhd, _ = next(_find_boxes(data, "tfhd", *traf))
-        tfdt, tfdt_end = next(_find_boxes(data, "tfdt", *traf))
-        timescale = timescales[int.from_bytes(data[tfhd + 4 : tfhd + 8])]
-        timestamp = int.from_bytes(data[tfdt + 4 : tfdt_end])
-        if segment.stream_id not in time_offsets:
-            time_offsets[segment.stream_id] = segment.start_time.timestamp() - timestamp / timescale
+        tfdt, end = next(_find_boxes(data, "tfdt", *traf))
+        start = tfdt + 4
+        yield start, end, int.from_bytes(data[start:end]), timescales[int.from_bytes(data[tfhd + 4 : tfhd + 8])]
 
-        timestamp += round(time_offsets[segment.stream_id] * timescale)
-        result[tfdt + 4 : tfdt_end] = timestamp.to_bytes(tfdt_end - tfdt - 4)
+
+def _get_time_offset(stream: Stream, segment: Segment) -> float:
+    """Return difference in seconds between the wall clock and media timestamps."""
+    time_offsets = _time_offsets.setdefault(stream, {})
+    key = (stream.access_token, segment.stream_id)
+    if key not in time_offsets:
+        for old_key in [k for k in time_offsets if k[0] != stream.access_token]:
+            del time_offsets[old_key]
+
+        _, _, timestamp, timescale = next(_get_timestamps(segment.parts[0].data, segment.init))
+        time_offsets[key] = segment.start_time.timestamp() - timestamp / timescale
+
+    return time_offsets[key]
+
+
+def shift_timestamps(stream: Stream, segment: Segment, data: bytes) -> bytes:
+    """Shift media timestamps of the segment (or its part) to the wall clock."""
+    time_offset = _get_time_offset(stream, segment)
+    result = bytearray(data)
+    for start, end, timestamp, timescale in _get_timestamps(data, segment.init):
+        result[start:end] = (timestamp + round(time_offset * timescale)).to_bytes(end - start)
 
     return bytes(result)
 

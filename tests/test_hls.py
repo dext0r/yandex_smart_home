@@ -1,5 +1,5 @@
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 import json
 import struct
@@ -85,31 +85,39 @@ async def stream_fixture(hass: HomeAssistant) -> AsyncGenerator[Stream]:
 
 @pytest.mark.parametrize("version", [0, 1])
 async def test_hls_shift_timestamps(stream: Stream, version: int) -> None:
-    segment = add_segment(stream, 0, [], init=mock_init(version))
+    parts = [mock_fragment(0, 0.25), mock_fragment(1, 1.25)]
+    segment = add_segment(stream, 0, parts, init=mock_init(version))
 
-    assert shift_timestamps(stream, segment, mock_fragment(0, 0.25)) == shifted(0, 0.25)
-    # full segment contains several fragments
-    data = mock_fragment(1, 1.25) + mock_fragment(2, 2.25)
-    assert shift_timestamps(stream, segment, data) == shifted(1, 1.25) + shifted(2, 2.25)
+    # part from the middle of the segment may be requested first
+    assert shift_timestamps(stream, segment, parts[1]) == shifted(1, 1.25)
+    assert shift_timestamps(stream, segment, parts[0]) == shifted(0, 0.25)
+    assert shift_timestamps(stream, segment, b"".join(parts)) == shifted(0, 0.25) + shifted(1, 1.25)
+    assert shift_timestamps(stream, segment, bytes(16)) == bytes(16)
 
 
 async def test_hls_shift_timestamps_same_offset(stream: Stream) -> None:
-    segment = add_segment(stream, 0, [])
-    shift_timestamps(stream, segment, mock_fragment(0, 0))
+    data = mock_fragment(0, 0)
+    assert shift_timestamps(stream, add_segment(stream, 0, [data]), data) == shifted(0, 0)
 
     # start time in HA drifts from media timestamps, it should not lead to gaps
-    segment = add_segment(stream, 1, [])
-    assert segment.start_time == START_TIME
-    assert shift_timestamps(stream, segment, mock_fragment(6, 6)) == shifted(6, 6)
+    data = mock_fragment(6, 6)
+    assert shift_timestamps(stream, add_segment(stream, 1, [data]), data) == shifted(6, 6)
 
-    # media timestamps start from zero after restart of the stream
-    segment = add_segment(stream, 2, [], stream_id=1)
-    assert shift_timestamps(stream, segment, mock_fragment(0, 0)) == shifted(0, 0)
+    # source was reconnected, timestamps start from zero
+    data = mock_fragment(0, 0)
+    assert shift_timestamps(stream, add_segment(stream, 2, [data], stream_id=1), data) == shifted(0, 0)
 
 
-async def test_hls_shift_timestamps_malformed(stream: Stream) -> None:
-    segment = add_segment(stream, 0, [])
-    assert shift_timestamps(stream, segment, bytes(16)) == bytes(16)
+async def test_hls_shift_timestamps_reopened_stream(stream: Stream) -> None:
+    data = mock_fragment(0, 0)
+    assert shift_timestamps(stream, add_segment(stream, 0, [data]), data) == shifted(0, 0)
+
+    # stream was stopped and started again: the same object and stream_id, timestamps start from zero
+    stream.access_token = "def"
+    segment = add_segment(stream, 0, [data])
+    segment.start_time = START_TIME + timedelta(minutes=5)
+    assert shift_timestamps(stream, segment, data) == shifted(300, 300)
+    assert shift_timestamps(stream, segment, mock_fragment(1, 1)) == shifted(301, 301)
 
 
 @pytest.mark.usefixtures("hass_platform_direct")
