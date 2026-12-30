@@ -34,7 +34,7 @@ async def _log_request(request: Request) -> None:
 def async_register_http(hass: HomeAssistant, component: YandexSmartHome) -> None:
     """Register HTTP views for Yandex Smart Home."""
     hass.http.register_view(YandexSmartHomeUnauthorizedView(component))
-    return hass.http.register_view(YandexSmartHomeAPIView(component))
+    hass.http.register_view(YandexSmartHomeAPIView(component))
 
 
 def async_http_request(  # noqa: UP047

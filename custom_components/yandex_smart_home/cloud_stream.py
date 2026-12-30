@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncIterable
 from datetime import timedelta
 import logging
+import time
 from typing import Any, cast
 
 from aiohttp import (
@@ -17,14 +18,6 @@ from aiohttp import (
 )
 from aiohttp.web_request import Request as AIOWebRequest
 from homeassistant.components.stream import Stream
-from homeassistant.components.stream.core import StreamView
-from homeassistant.components.stream.hls import (
-    HlsInitView,
-    HlsMasterPlaylistView,
-    HlsPartView,
-    HlsPlaylistView,
-    HlsSegmentView,
-)
 from homeassistant.core import CALLBACK_TYPE, HassJob, HomeAssistant
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.http import KEY_HASS
@@ -84,6 +77,7 @@ class CloudStreamManager:
         self._ws: ClientWebSocketResponse | None = None
         self._unsub_connect: CALLBACK_TYPE | None = None
         self._unsub_keepalive: CALLBACK_TYPE | None = None
+        self._started_at = time.monotonic()  # for timing logs
 
     @property
     def stream_url(self) -> str | None:
@@ -99,6 +93,7 @@ class CloudStreamManager:
             return None
 
         self._running_stream_id = self._stream.access_token
+        self._started_at = time.monotonic()
         self._hass.loop.create_task(self._async_connect())
 
         await asyncio.wait_for(self._connected.wait(), timeout=WAIT_FOR_CONNECTION_TIMEOUT)
@@ -123,7 +118,9 @@ class CloudStreamManager:
             _LOGGER.debug(f"Connecting to {ws_url}")
             self._ws = await self._session.ws_connect(ws_url, heartbeat=30)
 
-            _LOGGER.debug("Connection to Yandex Smart Home cloud established")
+            _LOGGER.debug(
+                "Connection to Yandex Smart Home cloud established at %.3fs", time.monotonic() - self._started_at
+            )
             self._connected.set()
 
             async for msg in cast(AsyncIterable[WSMessage], self._ws):
@@ -158,21 +155,16 @@ class CloudStreamManager:
 
     async def _on_message(self, message: WSMessage) -> None:
         """Handle incoming request from the cloud."""
-        _LOGGER.debug(f"Request: {message.data}")
+        received_at = time.monotonic()
 
         request = Request.model_validate_json(message.data)
         request_url = yarl.URL.build(path=f"{request.view}", query=request.url_query)
         web_request = cast(AIOWebRequest, WebRequest(self._hass, request_url))
 
-        views: dict[str, type[StreamView]] = {
-            "master_playlist": HlsMasterPlaylistView,
-            "playlist": HlsPlaylistView,
-            "init": HlsInitView,
-            "part": HlsPartView,
-            "segment": HlsSegmentView,
-        }
+        # loaded with the stream (see capability_video)
+        from .stream.hls import VIEWS  # noqa: PLC0415
 
-        view = views[request.view]()
+        view = VIEWS[request.view]()
 
         r = cast(
             web.Response,
@@ -183,7 +175,20 @@ class CloudStreamManager:
         assert isinstance(body, bytes)
         meta = ResponseMeta(status_code=r.status, headers=dict(r.headers))
         response = bytes(meta.model_dump_json(), "utf-8") + b"\r\n" + body
-        return await self._ws.send_bytes(response, compress=False)
+        handled_at = time.monotonic()
+        await self._ws.send_bytes(response, compress=False)
+
+        _LOGGER.debug(
+            "%s seq=%s query=%s -> %d, %d bytes, handled in %.3fs, sent in %.3fs, at %.3fs",
+            request.view,
+            request.sequence,
+            request.url_query,
+            r.status,
+            len(body),
+            handled_at - received_at,
+            time.monotonic() - handled_at,
+            time.monotonic() - self._started_at,
+        )
 
     def _try_reconnect(self) -> None:
         """Schedule reconnection to the cloud."""

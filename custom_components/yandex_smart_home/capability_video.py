@@ -78,8 +78,14 @@ class VideoStreamCapability(ActionOnlyCapabilityMixin, StateCapability[GetStream
         return GetStreamInstanceActionResultValue(stream_url=stream_url, protocol="hls")
 
     async def _async_request_stream(self, entity_id: str) -> Stream:
-        camera_entity = get_camera_from_entity_id(self._hass, self.state.entity_id)
-        stream = await camera_entity.async_create_stream()
+        # loaded on demand: the package depends on HA stream internals, if they change only cameras break
+        from .stream import HLS_AUDIO_PROVIDER, async_get_stream, async_register_views
+
+        async_register_views(self._hass)
+
+        component: YandexSmartHome = self._hass.data[DOMAIN]
+        camera_entity = get_camera_from_entity_id(self._hass, entity_id)
+        stream = await async_get_stream(self._hass, component.streams, camera_entity)
 
         if not stream:
             raise APIError(
@@ -87,9 +93,11 @@ class VideoStreamCapability(ActionOnlyCapabilityMixin, StateCapability[GetStream
             )
 
         stream.add_provider(StreamType.HLS)
-
+        # separate audio rendition, must exist before the first audio segment is flushed
+        stream.add_provider(HLS_AUDIO_PROVIDER)
         await stream.start()
 
+        # generates stream.access_token, CloudStreamManager and HLS views rely on it
         stream.endpoint_url(StreamType.HLS)
 
         return stream

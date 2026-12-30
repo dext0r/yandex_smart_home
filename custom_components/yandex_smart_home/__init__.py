@@ -41,6 +41,7 @@ from .repairs import delete_unexposed_entity_found_issues
 
 if TYPE_CHECKING:
     from .cloud_stream import CloudStreamManager
+    from .stream import YandexStream
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +55,9 @@ class YandexSmartHome:
     def __init__(self, hass: HomeAssistant, yaml_config: ConfigType):
         """Initialize the Yandex Smart Home from yaml configuration."""
         self.cloud_streams: dict[str, CloudStreamManager] = {}
+        # Yandex-specific camera streams (separate from camera.stream), live until HA stops.
+        # They are never removed from hass.data["stream"], HA doesn't do that either.
+        self.streams: dict[str, YandexStream] = {}
 
         self._hass = hass
         self._yaml_config = yaml_config
@@ -132,6 +136,10 @@ class YandexSmartHome:
         delete_unexposed_entity_found_issues(self._hass)
         data = self.get_entry_data(entry)
         await data.async_unload()
+
+        for stream in self.streams.values():
+            await stream.stop()
+
         return True
 
     async def async_remove_entry(self, entry: ConfigEntry) -> None:
