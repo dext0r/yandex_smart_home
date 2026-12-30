@@ -26,6 +26,7 @@ jobs:
     name: Run tests (${{ matrix.tox-env }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - tox-env: type
