@@ -23,9 +23,6 @@ jobs:
           enable-cache: true
           cache-python: true
 
-      - name: Install dependencies
-        run: uv sync --only-group docs
-
       - name: Prepare environment
         run: |
           git config --global user.name "${GITHUB_ACTOR}"
@@ -36,4 +33,4 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME}"
           [ "${GITHUB_REF_NAME}" == "dev" ] && VERSION="v1.1.x"
-          uv run mike deploy --push --branch gh-pages "${VERSION}"
+          uv run --locked --only-group docs mike deploy --push --branch gh-pages "${VERSION}"
