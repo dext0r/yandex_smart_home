@@ -33,6 +33,10 @@ docs = [
     "mike==2.1.3",
 ]
 
+[tool.uv]
+package = false
+default-groups = "all"
+
 [tool.ruff]
 line-length = 120
 target-version = "py313"
