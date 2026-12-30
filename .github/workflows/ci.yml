@@ -23,13 +23,14 @@ jobs:
       - uses: j178/prek-action@v3.1.3
 
   tests:
-    name: Run tests (${{ matrix.tox-env }})
+    name: ${{ matrix.name || format('Run tests ({0})', matrix.tox-env) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
           - tox-env: type
+            name: Type check
           - tox-env: 2025_12
           - tox-env: 2026_1
           - tox-env: 2026_2
@@ -78,10 +79,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: HACS validation
+      - name: HACS
         uses: hacs/action@main
         with:
           category: integration
 
-      - name: hassfest validaton
+      - name: hassfest
         uses: home-assistant/actions/hassfest@master

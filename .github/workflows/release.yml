@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   release-zip:
+    name: Release zip
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
