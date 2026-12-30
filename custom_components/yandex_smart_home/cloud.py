@@ -8,7 +8,7 @@ import logging
 from typing import TYPE_CHECKING, Any, cast
 
 from aiohttp import ClientConnectorError, ClientResponseError, ClientWebSocketResponse, WSMessage, WSMsgType, hdrs
-from homeassistant.core import CALLBACK_TYPE, Context, HassJob, HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import SERVER_SOFTWARE, async_create_clientsession, async_get_clientsession
 from homeassistant.helpers.event import async_call_later
@@ -163,7 +163,18 @@ class CloudManager:
 
         if self._unsub_connect:
             self._unsub_connect()
-        self._unsub_connect = async_call_later(self._hass, self._ws_reconnect_delay, HassJob(self.async_connect))
+        self._unsub_connect = async_call_later(self._hass, self._ws_reconnect_delay, self._async_reconnect)
+
+    @callback
+    def _async_reconnect(self, _: datetime) -> None:
+        """Reconnect in the background without blocking Home Assistant startup."""
+        self._unsub_connect = None
+        if not self._ws_active:
+            return
+
+        self._entry_data.entry.async_create_background_task(
+            self._hass, self.async_connect(), "Yandex Smart Home cloud reconnect"
+        )
 
 
 async def register_instance(hass: HomeAssistant, platform: SmartHomePlatform | None = None) -> CloudInstanceData:
