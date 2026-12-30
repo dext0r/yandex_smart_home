@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: docs
+  cancel-in-progress: false
+
 jobs:
   docs:
     name: Deploy docs
