@@ -1,5 +1,7 @@
 .config
-.envrc
+.venv
+.pytest_cache
+.coverage
 site
 
 .vscode/*
