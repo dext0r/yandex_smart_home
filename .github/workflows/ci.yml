@@ -43,14 +43,18 @@ jobs:
         with:
           enable-cache: true
           cache-python: true
+          cache-suffix: ${{ matrix.tox-env }}
+          cache-dependency-glob: |
+            uv.lock
+            tests/env/${{ matrix.tox-env }}/uv.lock
 
-      - name: Load tox cache
+      - name: Cache mypy
+        if: matrix.tox-env == 'type'
         uses: actions/cache@v6
         with:
-          path: |
-            .venv
-            .tox
-          key: env-${{ hashFiles(format('tests/env/{0}/uv.lock', matrix.tox-env )) }}-${{ matrix.tox-env }}
+          path: .tox/type/.cache/mypy
+          key: mypy-${{ hashFiles('uv.lock') }}
+          restore-keys: mypy-
 
       - name: Install dependencies
         run: uv sync --only-group tox
