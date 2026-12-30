@@ -20,6 +20,7 @@ homeassistant-components = [
 ]
 lint = [
     "ruff==0.15.8",
+    "prek>=0.2.0",
 ]
 tox = [
     "tox>=4.23.2",
