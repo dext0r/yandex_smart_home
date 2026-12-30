@@ -18,11 +18,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-
       - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-python: true
 
       - name: Install dependencies
         run: uv sync --only-group docs

@@ -15,10 +15,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-
       - uses: j178/prek-action@v3.1.3
 
   tests:
@@ -28,47 +24,25 @@ jobs:
       matrix:
         include:
           - tox-env: type
-            python: 3.14
-
           - tox-env: 2025_12
-            python: 3.13
-
           - tox-env: 2026_1
-            python: 3.13
-
           - tox-env: 2026_2
-            python: 3.13
-
           - tox-env: 2026_3
-            python: 3.14
-
           - tox-env: 2026_4
-            python: 3.14
-
           - tox-env: 2026_5
-            python: 3.14
-
           - tox-env: 2026_6
-            python: 3.14
-
           - tox-env: 2026_7
-            python: 3.14
-
           - tox-env: 2026_8
-            python: 3.14
-
           - tox-env: 2026_9
-            python: 3.14
             latest: true
 
     steps:
       - uses: actions/checkout@v7
 
       - uses: astral-sh/setup-uv@v10.4.2
-
-      - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python }}
+          enable-cache: true
+          cache-python: true
 
       - name: Load tox cache
         uses: actions/cache@v6
