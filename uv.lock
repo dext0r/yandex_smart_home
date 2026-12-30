@@ -1118,15 +1118,15 @@ wheels = [
 
 [[package]]
 name = "hassil"
-version = "3.5.0"
+version = "3.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyyaml" },
     { name = "unicode-rbnf" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/87/bf/9630f99bcc3dca337e3905571d1e06f0317fcc1aec2d3b5a0933b810f9cf/hassil-3.5.0.tar.gz", hash = "sha256:bed39573626d76bfc0681a709a6b64e4de82a680371bd29238473f6711392597", size = 61144, upload-time = "2025-12-02T20:21:08.435Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d9/1f/c9494eb84fa7a901bcb1316e8196789400d189841decf0b5854f87f0aec3/hassil-3.12.0.tar.gz", hash = "sha256:848397674400036d64bf527bf2f142944c07e03330bdcae1ee015655c03cfcc5", size = 69693, upload-time = "2026-08-25T21:30:27.548Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7a/4e/94d688f7fb23b6e898922a077d7e32a6f412372ff285567d890a8791de7f/hassil-3.5.0-py3-none-any.whl", hash = "sha256:87b2a48164b2de1d693edbe4204b3a7c3b72dc7c5c3829774de8824ecc62ab96", size = 51788, upload-time = "2025-12-02T20:21:07.125Z" },
+    { url = "https://files.pythonhosted.org/packages/d5/ed/90a008f651e16fee57f8167a1b897b024ead11156d318af217a01d1c1ea1/hassil-3.12.0-py3-none-any.whl", hash = "sha256:4f5fed98753c9f730c029a1142b79d89d17305c752ba27238e8cdcb7ac1f6e17", size = 57326, upload-time = "2026-08-25T21:30:26.165Z" },
 ]
 
 [[package]]
@@ -2437,12 +2437,12 @@ wheels = [
 
 [[package]]
 name = "pyturbojpeg"
-version = "2.2.0"
+version = "1.8.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d7/c6/efd96866c457f22d1e893f9ac67f17ff61a5661ad2a061da61657e9c4999/pyturbojpeg-2.2.0.tar.gz", hash = "sha256:aaf0305aa9627ce7fdb8f592eb5e0fce804e1bd87db49900bcf78d7d5138eb88", size = 32514, upload-time = "2026-02-21T02:49:46.505Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/2b/5fc7a7f51af947708a5d75d7637e923d2d4e60f43f6a4cfe55ae1ea241a2/pyturbojpeg-1.8.3.tar.gz", hash = "sha256:c131591a3990cc57f45a8b2705d6261c25df913a19b1fe88de5e911dbe04a1d4", size = 12757, upload-time = "2026-02-17T02:32:53.192Z" }
 
 [[package]]
 name = "pytz"
@@ -2861,11 +2861,11 @@ wheels = [
 
 [[package]]
 name = "unicode-rbnf"
-version = "2.4.0"
+version = "2.5.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/57/1f/d952ba97832647e608700c36b22d1c4476016076c9ed1ce74ae814bea55a/unicode_rbnf-2.4.0.tar.gz", hash = "sha256:6d2f12a7581c69ea6218ee61fafcd2da46e1f9986bdcd0964c5151f7c2a938ac", size = 89069, upload-time = "2025-10-07T20:59:41.3Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a8/d1/9525689eca5c731151e5b8505ed424bf94cb2114a7980a9e774208d46580/unicode_rbnf-2.5.2.tar.gz", hash = "sha256:768546f4b0a866aef8ece83e1053e690636eae66284449757cec5b70b0284d37", size = 108924, upload-time = "2026-11-30T20:08:34.117Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/21/82f5d435808cba330668a8b69efb180e3ef9739d4998e8cd0381e8c9cb23/unicode_rbnf-2.4.0-py3-none-any.whl", hash = "sha256:0176b30ac9b7b84008d7dc0f23078055dc10d2671fdadfab5747943243e20e2d", size = 141691, upload-time = "2025-10-07T20:59:40.139Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/83/8c9fcaef1244a10b52767f3bc60370e0a2d9e1fe31031de904d4e59b606e/unicode_rbnf-2.5.2-py3-none-any.whl", hash = "sha256:70611f5c2fb4f2a8b82c510df08e73a6bc79832803e212ac117e01fd49e34314", size = 153622, upload-time = "2026-11-30T20:08:32.789Z" },
 ]
 
 [[package]]
@@ -3163,10 +3163,10 @@ homeassistant = [
     { name = "homeassistant", specifier = "==2026.9.0b4" },
 ]
 homeassistant-components = [
-    { name = "gazetteer-matcher", specifier = ">=1.1.0" },
-    { name = "hassil", specifier = ">=3.5.0" },
-    { name = "home-assistant-intents", specifier = ">=2026.3.3" },
-    { name = "pyturbojpeg", specifier = ">=1.8.2" },
+    { name = "gazetteer-matcher", specifier = "==1.1.0" },
+    { name = "hassil", specifier = "==3.12.0" },
+    { name = "home-assistant-intents", specifier = "==2026.8.28" },
+    { name = "pyturbojpeg", specifier = "==1.8.3" },
 ]
 lint = [
     { name = "prek", specifier = ">=0.2.0" },

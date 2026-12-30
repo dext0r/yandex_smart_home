@@ -2,6 +2,15 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "env: sync",
+      "type": "shell",
+      "command": "mkdir -p .config && uv sync --inexact",
+      "presentation": {
+        "reveal": "silent"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "mkdocs: serve",
       "type": "shell",
       "command": "${command:python.interpreterPath} -m mkdocs serve --livereload",

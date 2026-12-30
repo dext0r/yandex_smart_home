@@ -6,7 +6,10 @@
       "type": "debugpy",
       "request": "launch",
       "module": "homeassistant",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "preLaunchTask": "env: sync",
       "justMyCode": false,
+      "subProcess": false,
       "args": ["-c", ".config"]
     }
   ]
