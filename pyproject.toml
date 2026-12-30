@@ -165,7 +165,7 @@ description = "Run test under {env_python}"
 base_python = ["py314"]
 runner = "uv-venv-lock-runner"
 commands = [
-    ["pytest", "--cov", "--cov-report=xml:{env_dir}/coverage.xml", "-n=auto"],
+    ["pytest", "--cov", "--cov-report=xml:{env_dir}/coverage.xml", "-n=logical"],
 ]
 
 [tool.tox.env_run_base.setenv]
