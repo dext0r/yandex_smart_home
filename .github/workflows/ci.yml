@@ -55,13 +55,12 @@ jobs:
             uv.lock
             tests/env/${{ matrix.tox-env }}/uv.lock
 
-      - name: Cache mypy
-        if: matrix.tox-env == 'type'
+      - name: Cache tox env caches
         uses: actions/cache@v6
         with:
-          path: .tox/type/.cache/mypy
-          key: mypy-${{ hashFiles('uv.lock') }}
-          restore-keys: mypy-
+          path: .tox/${{ matrix.tox-env }}/.cache
+          key: tox-cache-${{ matrix.tox-env }}-${{ hashFiles('uv.lock', format('tests/env/{0}/uv.lock', matrix.tox-env)) }}
+          restore-keys: tox-cache-${{ matrix.tox-env }}-
 
       - name: Run tests
         run: uv run --locked --only-group tox tox -e ${{ matrix.tox-env }}

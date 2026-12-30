@@ -169,7 +169,7 @@ commands = [
 ]
 
 [tool.tox.env_run_base.setenv]
-PYTHONDONTWRITEBYTECODE = "1"
+PYTHONPYCACHEPREFIX = "{env_dir}/.cache/pycache"
 MYPY_CACHE_DIR = "{env_dir}/.cache/mypy"
 
 [tool.tox.env.2025_12]
