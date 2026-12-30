@@ -14,16 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Prepare release
+      - name: Build and upload zip
         run: |
-          cd ${{ github.workspace }}/custom_components/yandex_smart_home
-          zip -r yandex_smart_home.zip ./
-
-      - name: Upload zip
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: ${{ github.workspace }}/custom_components/yandex_smart_home/yandex_smart_home.zip
-          asset_name: yandex_smart_home.zip
-          tag: ${{ github.ref }}
-          overwrite: true
+          (cd custom_components/yandex_smart_home && zip -r "${GITHUB_WORKSPACE}/yandex_smart_home.zip" .)
+          gh release upload "${TAG}" yandex_smart_home.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
