@@ -31,7 +31,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
-          cache-python: true
+          cache-dependency-glob: uv.lock
 
       - name: Prepare environment
         run: |
