@@ -5,6 +5,12 @@ on:
     branches:
       - v*
       - dev
+    paths:
+      - docs/**
+      - mkdocs.yml
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/docs.yml
 
 permissions:
   contents: write
