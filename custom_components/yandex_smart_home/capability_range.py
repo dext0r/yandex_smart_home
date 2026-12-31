@@ -16,7 +16,6 @@ from homeassistant.components.water_heater import WaterHeaterEntityFeature
 from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     ATTR_ENTITY_ID,
-    ATTR_MODEL,
     ATTR_TEMPERATURE,
     SERVICE_MEDIA_NEXT_TRACK,
     SERVICE_MEDIA_PREVIOUS_TRACK,
@@ -392,7 +391,7 @@ class HumidityCapabilityXiaomiFan(HumidityCapability):
         """Test if the capability is supported."""
         return (
             self.state.domain == fan.DOMAIN
-            and self.state.attributes.get(ATTR_MODEL, "").startswith(MODEL_PREFIX_XIAOMI_AIRPURIFIER)
+            and self.state.attributes.get("model", "").startswith(MODEL_PREFIX_XIAOMI_AIRPURIFIER)
             and ATTR_TARGET_HUMIDITY in self.state.attributes
         )
 

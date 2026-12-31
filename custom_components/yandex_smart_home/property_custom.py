@@ -11,8 +11,9 @@ from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import HomeAssistant, split_entity_id
 from homeassistant.exceptions import TemplateError
 from homeassistant.helpers.template import Template
-from homeassistant.helpers.typing import UNDEFINED, ConfigType, UndefinedType
+from homeassistant.helpers.typing import ConfigType
 
+from .backports.typing import Undefined
 from .const import (
     CONF_ENTITY_PROPERTY_ATTRIBUTE,
     CONF_ENTITY_PROPERTY_ENTITY,
@@ -81,7 +82,7 @@ class CustomProperty(Property, Protocol):
     _entry_data: ConfigEntryData
     _config: ConfigType
     _value_template: Template
-    _value: Any | UndefinedType
+    _value: Any
 
     def __init__(
         self,
@@ -90,7 +91,7 @@ class CustomProperty(Property, Protocol):
         config: ConfigType,
         device_id: str,
         value_template: Template,
-        value: Any | UndefinedType = UNDEFINED,
+        value: Any = Undefined,
     ):
         """Initialize a custom property."""
         self._hass = hass
@@ -108,7 +109,7 @@ class CustomProperty(Property, Protocol):
 
     def _get_native_value(self) -> str:
         """Return the current property value without conversion."""
-        if self._value is not UNDEFINED:
+        if self._value is not Undefined:
             return str(self._value).strip()
 
         try:

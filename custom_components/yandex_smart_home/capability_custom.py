@@ -13,7 +13,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import TemplateError
 from homeassistant.helpers.service import async_call_from_config
 from homeassistant.helpers.template import Template
-from homeassistant.helpers.typing import UNDEFINED, ConfigType, UndefinedType
+from homeassistant.helpers.typing import ConfigType
 
 try:
     from homeassistant.helpers.template.helpers import forgiving_boolean
@@ -22,6 +22,7 @@ except ImportError:  # pragma: no cover
     from homeassistant.helpers.template import forgiving_boolean  # type: ignore[attr-defined, no-redef]
 
 
+from .backports.typing import Undefined
 from .capability import Capability
 from .capability_color import ColorSceneCapability
 from .capability_mode import ModeCapability
@@ -79,7 +80,7 @@ class CustomCapability(Capability[Any], Protocol):
     _entry_data: ConfigEntryData
     _config: ConfigType
     _value_template: Template | None
-    _value: Any | UndefinedType
+    _value: Any
 
     def __init__(
         self,
@@ -89,7 +90,7 @@ class CustomCapability(Capability[Any], Protocol):
         instance: CapabilityInstance,
         device_id: str,
         value_template: Template | None,
-        value: Any | UndefinedType = UNDEFINED,
+        value: Any = Undefined,
     ):
         """Initialize a custom capability."""
         self._hass = hass
@@ -133,7 +134,7 @@ class CustomCapability(Capability[Any], Protocol):
         if self._value_template is None:
             return None
 
-        if self._value is not UNDEFINED:
+        if self._value is not Undefined:
             return self._value
 
         try:
