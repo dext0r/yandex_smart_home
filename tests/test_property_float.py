@@ -31,7 +31,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, State
 import pytest
 
-from custom_components.yandex_smart_home.property_float import PropertyType
+from custom_components.yandex_smart_home.property_float import PropertyType, StateFloatProperty
 from custom_components.yandex_smart_home.schema import FloatPropertyInstance
 from custom_components.yandex_smart_home.unit_conversion import UnitOfPressure
 from tests import MockConfigEntryData
@@ -740,3 +740,37 @@ async def test_property_float_battery_attr(hass: HomeAssistant, entry_data: Mock
 
     prop.state = State(f"{domain}.test", STATE_ON, {ATTR_BATTERY_LEVEL: "200"})
     assert prop.get_value() == 100
+
+
+async def test_property_float_deadband(hass: HomeAssistant, entry_data: MockConfigEntryData) -> None:
+    attributes = {ATTR_DEVICE_CLASS: SensorDeviceClass.TEMPERATURE}
+
+    def get_temp(value: str) -> StateFloatProperty:
+        return get_exact_one_property(
+            hass,
+            entry_data,
+            State("sensor.test", value, attributes),
+            PropertyType.FLOAT,
+            FloatPropertyInstance.TEMPERATURE,
+        )
+
+    new = get_temp("22.51")
+
+    assert new.check_value_change(None)
+    assert new.check_value_change(get_temp(STATE_UNKNOWN))
+    assert not new.check_value_change(get_temp("22.51"))
+    assert not new.check_value_change(get_temp("22.50"))
+    assert new.check_value_change(get_temp("22.65"))
+
+
+def test_property_float_pressure_deadband(hass: HomeAssistant, entry_data: MockConfigEntryData) -> None:
+    attributes = {ATTR_DEVICE_CLASS: SensorDeviceClass.PRESSURE, ATTR_UNIT_OF_MEASUREMENT: UnitOfPressure.PA}
+
+    new = get_exact_one_property(
+        hass, entry_data, State("sensor.test", "101326", attributes), PropertyType.FLOAT, FloatPropertyInstance.PRESSURE
+    )
+    old = get_exact_one_property(
+        hass, entry_data, State("sensor.test", "101325", attributes), PropertyType.FLOAT, FloatPropertyInstance.PRESSURE
+    )
+
+    assert not new.check_value_change(old)

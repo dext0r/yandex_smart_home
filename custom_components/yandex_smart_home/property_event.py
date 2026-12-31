@@ -82,7 +82,7 @@ class EventProperty(Property, Protocol[EventInstanceEventT]):
 
     @property
     def heartbeat_report(self) -> bool:
-        """Test if property value should be reported on startup and periodically."""
+        """Test if property value should be reported on startup."""
         return False
 
     @property
