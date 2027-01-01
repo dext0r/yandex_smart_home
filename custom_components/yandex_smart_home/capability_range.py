@@ -264,17 +264,39 @@ class ClimateTargetTemperatureCapability(TemperatureCapability):
 
     async def set_instance_state(self, context: Context, state: RangeCapabilityInstanceActionState) -> None:
         """Change the capability state."""
+        value = self._get_service_call_value(state)
+        service_data = {ATTR_TEMPERATURE: value}
+
+        if self._target_range:
+            low, high = self._target_range
+            shift = value - (low + high) / 2
+            shift = max(min(shift, self._range.max - high), self._range.min - low)
+            service_data = {climate.ATTR_TARGET_TEMP_LOW: low + shift, climate.ATTR_TARGET_TEMP_HIGH: high + shift}
+
         await self._hass.services.async_call(
             climate.DOMAIN,
             climate.SERVICE_SET_TEMPERATURE,
-            {ATTR_ENTITY_ID: self.state.entity_id, ATTR_TEMPERATURE: self._get_service_call_value(state)},
+            {ATTR_ENTITY_ID: self.state.entity_id, **service_data},
             blocking=self._wait_for_service_call,
             context=context,
         )
 
     def _get_value(self) -> float | None:
         """Return the current capability value (unguarded)."""
+        if self._target_range:
+            return sum(self._target_range) / 2
+
         return self._convert_to_float(self.state.attributes.get(ATTR_TEMPERATURE))
+
+    @property
+    def _target_range(self) -> tuple[float, float] | None:
+        """Return low and high setpoints if the device has no single setpoint in the current mode."""
+        low = self._convert_to_float(self.state.attributes.get(climate.ATTR_TARGET_TEMP_LOW))
+        high = self._convert_to_float(self.state.attributes.get(climate.ATTR_TARGET_TEMP_HIGH))
+        if self.state.attributes.get(ATTR_TEMPERATURE) is not None or low is None or high is None:
+            return None
+
+        return low, high
 
 
 class ClimateTargetTemperatureLowCapability(TemperatureCapability):

@@ -316,6 +316,50 @@ async def test_capability_range_climate_target_temperature(
     assert calls[4].data[ATTR_TEMPERATURE] == 20.5
 
 
+async def test_capability_range_climate_target_temperature_heat_cool(
+    hass: HomeAssistant, entry_data: MockConfigEntryData
+) -> None:
+    state = State(
+        "climate.test",
+        HVACMode.HEAT_COOL,
+        {
+            ATTR_SUPPORTED_FEATURES: ClimateEntityFeature.TARGET_TEMPERATURE
+            | ClimateEntityFeature.TARGET_TEMPERATURE_RANGE,
+            ATTR_TEMPERATURE: None,
+            climate.ATTR_TARGET_TEMP_LOW: 19,
+            climate.ATTR_TARGET_TEMP_HIGH: 27,
+            climate.ATTR_MIN_TEMP: 7,
+            climate.ATTR_MAX_TEMP: 35,
+        },
+    )
+    cap = cast(
+        RangeCapability,
+        get_exact_one_capability(hass, entry_data, state, CapabilityType.RANGE, RangeCapabilityInstance.TEMPERATURE),
+    )
+    assert isinstance(cap, ClimateTargetTemperatureCapability)
+    assert cap.get_value() == 23
+
+    calls = async_mock_service(hass, climate.DOMAIN, climate.SERVICE_SET_TEMPERATURE)
+    for value, relative, low, high in (
+        (24, False, 20, 28),
+        (1, True, 20, 28),
+        (-3, True, 16, 24),
+        (35, False, 27, 35),
+        (7, False, 7, 15),
+    ):
+        await cap.set_instance_state(
+            Context(),
+            RangeCapabilityInstanceActionState(
+                instance=RangeCapabilityInstance.TEMPERATURE, value=value, relative=relative
+            ),
+        )
+        assert calls[-1].data == {
+            ATTR_ENTITY_ID: state.entity_id,
+            climate.ATTR_TARGET_TEMP_LOW: low,
+            climate.ATTR_TARGET_TEMP_HIGH: high,
+        }
+
+
 async def test_capability_range_climate_dual_target_temperature(
     hass: HomeAssistant, entry_data: MockConfigEntryData
 ) -> None:
